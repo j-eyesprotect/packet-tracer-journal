@@ -23,7 +23,7 @@ no shutdown
 do show ip interface brief
 ```
 
-Affiche, pour chaque interface : adresse IP, méthode (manuelle/DHCP), état administratif et état du protocole. Commande utilisée ici pour diagnostiquer une interface mal configurée (voir `exercice.md`, problème n°1).
+Affiche, pour chaque interface : adresse IP, méthode (manuelle/DHCP), état administratif et état du protocole. Utile pour vérifier rapidement que chaque interface a bien la bonne adresse.
 
 ## Configuration des PC (via l'interface graphique, pas en CLI)
 

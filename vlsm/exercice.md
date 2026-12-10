@@ -49,19 +49,11 @@ Les switches n'ont pas besoin d'adresse IP : ils opèrent en couche 2, une IP ne
 
 ## Problèmes rencontrés et résolus
 
-### 1. Faute de frappe sur le nom d'interface
-
-Commande tapée : `interface gigabyteEthernet 0/1` au lieu de `gigabitEthernet 0/1`. IOS a rejeté la commande (`Invalid input detected`), donc le contexte CLI est resté sur l'interface précédente (Gig0/0). Les commandes suivantes (`ip address`, `no shutdown`) se sont donc appliquées par erreur sur Gig0/0, qui s'est retrouvée avec l'adresse de Direction.
-
-**Diagnostic** : `show ip interface brief` pour comparer l'état réel des interfaces à l'état attendu — a confirmé l'inversion.
-
-**Résolution** : retour sur `interface gigabitEthernet 0/0` pour remettre la bonne adresse, puis configuration propre de `gigabitEthernet 0/1` (orthographe corrigée).
-
-### 2. Confusion sur la réutilisation d'une adresse de passerelle
+### 1. Confusion sur la réutilisation d'une adresse de passerelle
 
 Tentative d'attribuer `.1` et `.33` à des PC, alors que ces adresses sont déjà utilisées par les interfaces du routeur. Elles font bien partie de la plage utilisable (pas des adresses réservées réseau/broadcast), mais une adresse IP ne peut être portée que par un seul appareil à la fois sur un même sous-réseau. Une fois la passerelle choisie par convention, le reste de la plage reste disponible pour les hôtes.
 
-### 3. Premier ping inter-sous-réseaux sans réponse
+### 2. Premier ping inter-sous-réseaux sans réponse
 
 Le tout premier `ping` entre un PC Commerciaux et un PC Direction a échoué (timeout). Comportement classique de Packet Tracer : le temps de résolution ARP fait échouer le tout premier paquet. Un second essai a immédiatement réussi — pas de problème de configuration.
 
