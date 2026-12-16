@@ -1,7 +1,7 @@
 # Exercice 3 — Pare-feux d'entreprise, architecture révisée (Cisco Packet Tracer)
 
 **Date :** 16/12/2026
-**Statut : en cours.**
+**Statut : 🔄 en cours — objectif principal (deny-all) validé, exercice se poursuit.**
 **Contexte :** remplace [[EX02-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 2]], abandonné en cours de route. Idée venue de Fatal_Rat : repositionner l'ASA pour qu'il protège **tout** le réseau interne, pas seulement un des deux LAN. Reprend l'acquis de [[EX01-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 1]] (réseau "extérieur" et lien série vers `Routeur-FAI`) — **sauf le lien série lui-même, abandonné dans ce montage** (voir plus bas).
 
 [[05 - Pare-feux d'entreprise|📘 Cours associé : Pare-feux d'entreprise]] · [[Idées-exercices-Cisco-Packet-Tracer]] · [[EX01-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 1]] · [[EX02-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 2 (abandonné)]] · [[Index - Réseau]] · [[Roadmap - Réseau]]
@@ -100,10 +100,59 @@ Le bloc de commandes `Vlan1`/`nameif inside` avait été transmis en même temps
 
 **Chaîne complète maintenant fonctionnelle de bout en bout** : `Router0` ↔ ASA (inside) ✅, ASA ↔ `Router4` (outside) ✅.
 
+### 7. Découverte — aucun routage entre les segments
+
+Premiers tests de bout en bout (PC réseau → `203.0.113.2`, et `Router4` → une IP interne) : échec dans les deux sens. Diagnostic avec la méthode du cours (interface → adresse → **route** → connectivité → service) : chaque appareil ne connaît que ses réseaux directement connectés. Aucun n'avait de route vers ce qui se trouve derrière l'ASA.
+
+**Correction — trois routes ajoutées :**
+```
+Router0(config)# ip route 0.0.0.0 0.0.0.0 192.168.10.66
+ciscoasa(config)# route inside 192.168.10.0 255.255.255.192 192.168.10.65
+Router4(config)# ip route 192.168.10.0 255.255.255.192 203.0.113.1
+```
+*(La route sur l'ASA couvre réseau 1 et réseau 2 en une seule ligne grâce au masque `/26`.)*
+
+✅ Une fois les routes en place, les deux segments (inside↔outside) deviennent joignables — mais un nouveau problème apparaît à l'étape suivante.
+
+### 8. Ping aller OK, retour bloqué à l'ASA — l'ICMP n'est pas suivi par défaut
+
+Avec les routes en place, un ping PC→`Router4` partait bien et `Router4` répondait, mais la réponse (echo-reply) était bloquée en arrivant à l'ASA. Cause : contrairement au TCP/UDP, l'ASA ne suit pas automatiquement une « conversation » ICMP dans sa table d'état — sans inspection explicite, le retour est traité comme un nouveau flux non sollicité venant de l'extérieur, donc refusé par le deny-all.
+
+**Tentative 1 — inspection ICMP dans la policy-map globale :**
+```
+ciscoasa(config)# policy-map global_policy
+ciscoasa(config-pmap)# class class-default
+ciscoasa(config-pmap-c)# inspect icmp
+```
+Vérifié que `service-policy global_policy global` était bien appliquée (`show running-config`) — c'était bien le cas. Malgré ça, le retour restait bloqué : limite connue du moteur de simulation ASA de Packet Tracer (l'inspection ICMP stateful n'y est pas fiable).
+
+### 9. Solution de secours — ACL explicite, limitée aux réponses ICMP
+
+Plutôt que de compter sur l'inspection automatique, ACL explicite autorisant uniquement le retour (`echo-reply`) sur l'interface outside — jamais les requêtes neuves (`echo-request`) venant de l'extérieur, pour ne pas casser le deny-all.
+
+**Premier essai, trop permissif (`permit icmp any any`, sans préciser le type)** : fonctionnait, mais repéré comme faille de sécurité — ça autorisait n'importe quel ICMP entrant, y compris un ping neuf initié depuis l'extérieur. Resserré ensuite au seul type `echo-reply`.
+
+**Deux incidents en cours de route, corrigés :**
+- Faute de frappe créant une ACL parasite `OUTSIDE8IN` (un `8` à la place du tiret) au lieu de `OUTSIDE-IN` — nettoyée avec `no access-list OUTSIDE8IN extended permit icmp any any echo-reply`.
+- La commande `access-group OUTSIDE-IN in interface outside` n'avait jamais été appliquée — l'ACL existait mais ne servait à rien tant qu'elle n'était pas rattachée à l'interface. Repéré via `show running-config` (section complète, la ligne `access-group` était absente).
+
+**Config finale retenue :**
+```
+ciscoasa(config)# access-list OUTSIDE-IN extended permit icmp any any echo-reply
+ciscoasa(config)# access-group OUTSIDE-IN in interface outside
+```
+
+### 10. ✅ Tests finaux — comportement deny-all confirmé
+
+- **PC (réseau interne) → `203.0.113.2` (`Router4`)** : succès (le ping part de l'intérieur, la réponse est explicitement autorisée par l'ACL).
+- **`Router4` → IP interne (réseau 1 ou 2)** : échec immédiat, bloqué à l'ASA (requête neuve venant de l'extérieur, aucune règle ne l'autorise → deny-all par défaut).
+
+Objectif pédagogique de l'exercice atteint : l'ASA protège bien l'ensemble du réseau interne, autorise le trafic initié depuis l'intérieur (avec son retour), et bloque toute connexion non sollicitée venant de l'extérieur.
+
 ## Suite (à faire)
 
 - Vérifier que les PC des deux réseaux retrouvent bien leur passerelle/connectivité habituelle (rien ne devrait avoir changé pour eux).
-- Observer le comportement deny-all par défaut de l'ASA côté outside (chapitres 1 et 3) : tenter une connexion initiée depuis `Router4`/l'extérieur vers l'intérieur, et confirmer qu'elle échoue sans règle explicite, pendant qu'une connexion initiée depuis l'intérieur vers l'extérieur fonctionne (comportement stateful, chapitre 4).
+- Explorer d'autres services/ACL (au-delà de l'ICMP) pour approfondir la logique de filtrage.
 
 ## Voir aussi
 
