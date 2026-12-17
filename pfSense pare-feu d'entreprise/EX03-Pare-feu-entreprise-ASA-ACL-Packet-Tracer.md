@@ -158,6 +158,7 @@ Objectif pédagogique de l'exercice atteint : l'ASA protège bien l'ensemble du 
 
 - [[EX01-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 1 — réseau "extérieur" et lien série]]
 - [[EX02-Pare-feu-entreprise-ASA-ACL-Packet-Tracer|Exercice 2 — abandonné, mais contient la découverte ASA 5505/VLAN]]
+- [[EX04-ACL-Ordre-Evaluation-Packet-Tracer|Exercice 4 — ordre d'évaluation des ACL (suite logique)]]
 - [[05 - Pare-feux d'entreprise|Cours — Pare-feux d'entreprise]]
 - [[Idées-exercices-Cisco-Packet-Tracer]]
 - [[Index - Réseau]] · [[Roadmap - Réseau]]
